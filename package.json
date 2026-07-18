@@ -1,0 +1,13 @@
+{
+  "name": "load-test-app",
+  "version": "1.0.0",
+  "description": "A simple load testing demo application",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

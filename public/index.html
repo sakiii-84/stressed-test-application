@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="A lightweight Node.js load testing demo." />
+  <title>Load Test Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="blob blob-1" aria-hidden="true"></div>
+  <div class="blob blob-2" aria-hidden="true"></div>
+
+  <main>
+    <header class="hero">
+      <div class="badge">⚡ Demo Tool</div>
+      <h1>Load Test</h1>
+      <p class="subtitle">Stress your container's memory and CPU — safely.</p>
+    </header>
+
+    <section class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <span class="stat-icon">🧠</span>
+        <div class="stat-info">
+          <span class="stat-label">Heap Used</span>
+          <span class="stat-value" id="stat-heap">— MB</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">📦</span>
+        <div class="stat-info">
+          <span class="stat-label">RSS</span>
+          <span class="stat-value" id="stat-rss">— MB</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">⚙️</span>
+        <div class="stat-info">
+          <span class="stat-label">CPU Cores</span>
+          <span class="stat-value" id="stat-cores">—</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">⏱️</span>
+        <div class="stat-info">
+          <span class="stat-label">Uptime</span>
+          <span class="stat-value" id="stat-uptime">— s</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="load-indicator" id="load-indicator">
+      <div class="indicator-item" id="ind-memory"><span class="dot"></span> Memory: <strong>Idle</strong></div>
+      <div class="indicator-item" id="ind-cpu"><span class="dot"></span> CPU: <strong>Idle</strong></div>
+    </section>
+
+    <section class="actions">
+      <button class="btn btn-memory" id="btn-memory" onclick="triggerLoad('memory')">
+        <span class="btn-icon">🧠</span>
+        <span class="btn-text"><strong>Load Memory</strong><small>Allocate 50 MB chunk</small></span>
+      </button>
+      <button class="btn btn-cpu" id="btn-cpu" onclick="triggerLoad('cpu')">
+        <span class="btn-icon">🔥</span>
+        <span class="btn-text"><strong>Load CPU</strong><small>Burn for 10 seconds</small></span>
+      </button>
+      <button class="btn btn-both" id="btn-both" onclick="triggerLoad('both')">
+        <span class="btn-icon">⚡</span>
+        <span class="btn-text"><strong>Load Both</strong><small>Memory + CPU at once</small></span>
+      </button>
+    </section>
+
+    <section class="release-section">
+      <button class="btn-release" id="btn-release" onclick="releaseAll()">🔄 Release All Loads</button>
+    </section>
+
+    <section class="log-section">
+      <h2>Activity Log</h2>
+      <div class="log-container" id="log-container">
+        <div class="log-entry log-info">Ready. Click a button to start.</div>
+      </div>
+    </section>
+
+    <footer><p>Load Test Demo &middot; Node.js + Express</p></footer>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function addLog(msg, type = "info") {
+      const c = $("log-container"), e = document.createElement("div");
+      e.className = `log-entry log-${type}`;
+      e.innerHTML = `<span class="log-time">${new Date().toLocaleTimeString()}</span> ${msg}`;
+      c.prepend(e);
+      while (c.children.length > 25) c.removeChild(c.lastChild);
+    }
+
+    async function fetchStatus() {
+      try {
+        const d = (await (await fetch("/api/status")).json());
+        $("stat-heap").textContent = d.memory.heapUsed + " MB";
+        $("stat-rss").textContent = d.memory.rss + " MB";
+        $("stat-cores").textContent = d.system.cpus;
+        $("stat-uptime").textContent = d.system.uptime + " s";
+        const mi = $("ind-memory"), ci = $("ind-cpu");
+        if (d.loads.memoryActive) { mi.classList.add("active"); mi.querySelector("strong").textContent = `Active (${d.loads.memoryChunks} chunks)`; }
+        else { mi.classList.remove("active"); mi.querySelector("strong").textContent = "Idle"; }
+        if (d.loads.cpuActive) { ci.classList.add("active"); ci.querySelector("strong").textContent = "Burning"; }
+        else { ci.classList.remove("active"); ci.querySelector("strong").textContent = "Idle"; }
+      } catch {}
+    }
+
+    async function triggerLoad(type) {
+      const btn = $(`btn-${type}`); btn.classList.add("loading"); btn.disabled = true;
+      try {
+        const d = await (await fetch(`/api/load/${type}`, { method: "POST" })).json();
+        addLog(d.message, d.success ? "success" : "warn");
+      } catch (e) { addLog("Failed: " + e.message, "error"); }
+      finally { btn.classList.remove("loading"); btn.disabled = false; fetchStatus(); }
+    }
+
+    async function releaseAll() {
+      try { const d = await (await fetch("/api/release/all", { method: "POST" })).json(); addLog(d.message, "success"); }
+      catch (e) { addLog("Failed: " + e.message, "error"); }
+      finally { fetchStatus(); }
+    }
+
+    fetchStatus(); setInterval(fetchStatus, 2000);
+  </script>
+</body>
+</html>
